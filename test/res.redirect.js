@@ -61,6 +61,37 @@ describe('res', function () {
     });
   });
 
+  describe('when given an invalid status code', function () {
+    it('should not set redirect headers or a conflicting content type before throwing', function (done) {
+      const app = express();
+
+      app.get('/invalid-status', function (req, res) {
+        res.redirect(9999, 'http://google.com');
+      });
+
+      app.use(function (err, req, res, next) {
+        res.status(500).json({ error: err.message });
+      });
+
+      request(app)
+        .get('/invalid-status')
+        .set('Accept', 'text/plain')
+        .expect(500)
+        .expect(function (res) {
+          if (Object.prototype.hasOwnProperty.call(res.headers, 'location')) {
+            throw new Error('Location header should not be set');
+          }
+          if (res.headers.vary) {
+            throw new Error('Vary header should not be set');
+          }
+          if (res.headers['content-type'] !== 'application/json; charset=utf-8') {
+            throw new Error('error handler should own Content-Type');
+          }
+        })
+        .end(done);
+    });
+  });
+
   describe('when the request method is HEAD', function () {
     it('should ignore the body', function (done) {
       const app = express();

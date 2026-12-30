@@ -151,6 +151,55 @@ describe('res', function () {
       });
     });
 
+    describe('when a matched formatter returns a rejected promise', function () {
+      it('should forward the error to error-handling middleware', function (done) {
+        const app = express();
+
+        app.use(function (req, res) {
+          res.format({
+            json: async function () {
+              await Promise.resolve();
+              throw new Error('json formatter failed');
+            }
+          });
+        });
+
+        app.use(function (err, req, res, next) {
+          res.status(500).type('text').send('caught: ' + err.message);
+        });
+
+        request(app)
+          .get('/')
+          .set('Accept', 'application/json')
+          .expect(500, 'caught: json formatter failed', done);
+      });
+    });
+
+    describe('when the default formatter returns a rejected promise', function () {
+      it('should forward the error to error-handling middleware', function (done) {
+        const app = express();
+
+        app.use(function (req, res) {
+          res.format({
+            json: function () { res.send('json'); },
+            default: async function () {
+              await Promise.resolve();
+              throw new Error('default formatter failed');
+            }
+          });
+        });
+
+        app.use(function (err, req, res, next) {
+          res.status(500).type('text').send('caught: ' + err.message);
+        });
+
+        request(app)
+          .get('/')
+          .set('Accept', 'text/plain')
+          .expect(500, 'caught: default formatter failed', done);
+      });
+    });
+
     describe('in router', function () {
       test(app4);
     });
